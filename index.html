@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snowman yard</title>
+<meta name="claude:search" content="A snow physics toy. Roll snowballs along the ground, lift or throw them, and drop one on another to build a wobbly snowman. Ball sizes decide which kind of snowman appears. Towers can be any height, but hard falls and off-balance stacks break apart, and the ground snow digs and piles up. Double-tap to start over.">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#181a20}
+html,body{height:100%;margin:0}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;color:#eef1f6;font:18px system-ui,sans-serif;pointer-events:none}
+#clear{pointer-events:auto;font:inherit;color:inherit;background:#343846;border:0;border-radius:10px;padding:8px 16px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="hud"><span id="meter"></span><button id="clear">Clear</button></div>
+<canvas id="c" aria-label="Drag along the snow to roll a ball, then drop it on another to build a snowman. Towers can be any height, but hard falls and off-balance stacks break apart, and the ground snow digs and piles up. Double-tap to start over."></canvas>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d'),STEP=1/120;
+let z=1,W,H,Y,balls=[],puffs=[],snow=Array(600).fill(24),drag=null,last=0,acc=0,best=0;
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);Y=H-46;balls.forEach(b=>b.x=Math.min(b.x,W-b.r))}
+addEventListener('resize',size);size();
+const flakes=Array.from({length:150},()=>({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*1.6}));
+const child=b=>balls.find(o=>o.on===b),depth=b=>b.on?1+depth(b.on):0,root=b=>b.on?root(b.on):b;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const gy=x=>{const i=clamp(x/8,0,598),k=i|0;return H-(snow[k]+(snow[k+1]-snow[k])*(i-k))};
+function smash(b){const set=new Set([root(b)]);for(let k=child(root(b));k;k=child(k))set.add(k);
+ set.forEach(o=>{puff(o.x,o.y,30);if(drag&&drag.b===o)drag=null});balls=balls.filter(o=>!set.has(o))}
+function puff(x,y,n){for(let i=0;i<n;i++)puffs.push({x,y,vx:(Math.random()-.5)*160,vy:-Math.random()*140,life:1})}
+document.getElementById('clear').onclick=()=>c.ondblclick();
+c.ondblclick=()=>{balls.forEach(b=>puff(b.x,b.y,12));balls=[];drag=null};
+const world=e=>[(e.offsetX-W/2)/z+W/2,(e.offsetY-H)/z+H];
+c.onpointerdown=e=>{const[x,y]=world(e);c.setPointerCapture(e.pointerId);
+ let b=[...balls].reverse().find(o=>Math.hypot(o.x-x,o.y-y)<o.r+6);
+ if(!b){if(y<gy(x)-40)return;b={x,y:gy(x)-7,r:7,vx:0,vy:0,a:0,sq:0,on:null};balls.push(b)}
+ b.on=null;drag={b,x,y,dx:b.x-x,dy:b.y-y,lift:b.y<gy(b.x)-b.r-6}};
+c.onpointermove=e=>{if(!drag)return;[drag.x,drag.y]=world(e)};
+c.onpointerup=c.onpointercancel=()=>drag=null;
+function step(){
+ for(const b of [...balls].sort((p,q)=>depth(p)-depth(q))){
+  const px=b.x,py=b.y;
+  if(drag&&drag.b===b){
+   if(drag.y<gy(drag.x)-90)drag.lift=true;
+   const tx=clamp(drag.x+drag.dx,b.r,W-b.r),ty=drag.lift?Math.min(drag.y+drag.dy,gy(tx)-b.r):gy(tx)-b.r;
+   b.x+=(tx-b.x)*.18;b.y+=(ty-b.y)*.18;
+   if(!drag.lift&&!child(b)){b.r=Math.min(46,b.r+Math.abs(b.x-px)*.055);if(Math.abs(b.x-px)>1&&Math.random()<.15)puff(b.x,gy(b.x),1)}
+   b.vx=clamp((b.x-px)/STEP,-1400,1400);b.vy=clamp((b.y-py)/STEP,-1400,1400);
+   if(!drag.lift&&Math.abs(b.x-px)>.3)for(let i=Math.max(0,(b.x-b.r)/8|0);i<=(b.x+b.r)/8;i++)snow[i]=Math.max(6,snow[i]-.35);
+  }else if(b.on){
+   const m=b.on;
+   b.vx+=((m.x+b.off-b.x)*700-(b.vx-m.vx)*50)*STEP;b.vy+=((m.y-(m.r+b.r)*.76-b.y)*700-(b.vy-m.vy)*50)*STEP;
+   b.x+=b.vx*STEP;b.y+=b.vy*STEP;
+   if(Math.abs(b.x-m.x)>m.r+b.r){b.on=null}
+  }else{
+   b.vy+=1400*STEP;b.x+=b.vx*STEP;b.y+=b.vy*STEP;
+   const G=gy(b.x);if(b.y>G-b.r){if(b.vy>850){smash(b);continue}if(b.vy>120){b.sq=Math.min(.3,b.vy/2000);puff(b.x,G,6)}b.y=G-b.r;b.vy=b.vy>160?-b.vy*.25:0;b.vx*=.985}
+   if(b.x<b.r||b.x>W-b.r){if(Math.abs(b.vx)>1100){smash(b);continue}b.x=clamp(b.x,b.r,W-b.r);b.vx*=-.5}
+  }
+  b.a+=(b.x-px)/b.r;b.sq*=.95;
+ }
+ for(const a of balls)for(const b of balls){
+  if(a===b||a.on||(drag&&(drag.b===a||drag.b===b))||root(b)===a)continue;
+  const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1,o=a.r+b.r-d;
+  if(o<=0)continue;
+  if(a.vy>20&&dy<-b.r*.4&&Math.abs(dx)<b.r*.9&&!child(b)&&!child(a)){if(a.vy>850){smash(b);smash(a);return}a.on=b;a.off=dx;a.sq=.25;b.sq=.15;puff(a.x,a.y+a.r,14)}
+  else{a.x+=dx/d*o*.3;a.y+=Math.min(0,dy/d*o*.3);a.vx+=dx/d*o*3}
+ }
+ for(let i=0;i<snow.length;i++){if(snow[i]<70)snow[i]+=STEP*.8;if(i)snow[i]+=(snow[i-1]-snow[i])*.0006}
+ for(const m of balls){let k=child(m);if(!k||(drag&&drag.b===root(m)))continue;
+  let mass=0,sum=0,off=0;for(let o=k;o;o=child(o)){off+=o.off;mass+=o.r*o.r;sum+=off*o.r*o.r}
+  if(Math.abs(sum/mass)>m.r*.5){const d=Math.sign(sum);for(let o=k,i=1;o;i++){const n=child(o);o.on=null;o.vx=d*(60+i*35);o=n}break}}
+ for(const p of puffs){p.vy+=400*STEP;p.x+=p.vx*STEP;p.y+=p.vy*STEP;p.life-=STEP*1.4}
+ puffs=puffs.filter(p=>p.life>0);
+}
+function kind(p){const[b,m]=p.map(o=>o.r),h=p.length>2?p[p.length-1].r:0;
+ if(!h)return'Little buddy';
+ if(b>34&&m>26&&h>20)return'Giant';
+ if(b<22&&m<20)return'Tiny';
+ if(h>m*1.1)return'Bobblehead';
+ if(m>b*1.05)return'Strongman';
+ if(b>m*1.7)return'Chonk';
+ return'Classic'}
+function dot(x,y,r,f){g.fillStyle=f;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function line(a,b,d,e,col,w){g.strokeStyle=col;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(a,b);g.lineTo(d,e);g.stroke()}
+function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+function dress(parts){const k=kind(parts),m=parts[1],h=parts[parts.length-1],{x,y,r}=h;
+ dot(x-r*.35,y-r*.2,r*.11,'#222');dot(x+r*.35,y-r*.2,r*.11,'#222');line(x,y+r*.1,x+r*.6,y+r*.2,'#f07a1a',r*.18);
+ line(x-r*.7,y+r*.82,x+r*.7,y+r*.82,k==='Tiny'?'#4aa3df':'#d9534a',r*.3);
+ if(parts.length>2){const up=k==='Strongman'?1.2:.6;
+  for(const s of[-1,1]){line(m.x+s*m.r*.8,m.y,m.x+s*m.r*1.9,m.y-m.r*up,'#9a6b45',k==='Strongman'?6:3)}
+  for(let i=-1;i<2;i++)dot(m.x,m.y+i*m.r*.4,m.r*.09,'#222');
+  if(k==='Classic'){box(x-r*.9,y-r*1.05,r*1.8,r*.22,'#333');box(x-r*.55,y-r*1.9,r*1.1,r*.9,'#333')}
+  if(k==='Giant'){g.fillStyle='#d9342b';g.beginPath();g.moveTo(x-r*.75,y-r*.7);g.quadraticCurveTo(x-r*.1,y-r*2.2,x+r*1.1,y-r*1.15);g.lineTo(x+r*.75,y-r*.7);g.fill();line(x-r*.75,y-r*.72,x+r*.75,y-r*.72,'#fff',r*.34);dot(x+r*1.1,y-r*1.1,r*.24,'#fff')}
+  if(k==='Bobblehead'){dot(x,y-r*1.15,r*.28,'#fff');g.fillStyle='#7b61c9';g.beginPath();g.arc(x,y-r*.4,r*.75,Math.PI,0);g.fill()}
+  if(k==='Chonk'){box(x-r*.7,y-r*1.25,r*1.4,r*.4,'#2f8f6b')}
+ }
+}
+function oval(x,y,a,b,f){g.fillStyle=f;g.beginPath();g.ellipse(x,y,a,b,0,0,7);g.fill()}
+function path(d,f){g.fillStyle=f;g.fill(new Path2D(d))}
+function sleigh(now){const t=now/1000+17,p=(t%20)/9;if(p>1)return;
+ const dir=Math.floor(t/20)%2?-1:1;
+ g.save();g.translate(W/2+dir*(p-.5)*(W+320),H*.17+Math.sin(p*12)*8);g.scale(dir*.65,.65);
+ // sack, Santa, then the sleigh in front of him
+ oval(-52,-12,13,14,'#7a5533');
+ oval(-30,-10,10,12,'#d9342b');oval(-28,-24,6,6,'#f1c7a5');oval(-27,-19,7,5,'#fff');
+ path('M-35-27 Q-32-40-45-32 L-34-25 Z','#d9342b');oval(-45,-32,3,3,'#fff');
+ path('M-66-14 C-62 14-50 12-20 12 C-6 12-2 0-6-8 C-10-4-14 0-22-2 L-52-2 C-58-4-58-14-66-14 Z','#b3262b');
+ g.strokeStyle='#f2c14e';g.lineWidth=3;g.stroke(new Path2D('M-60 20 L-12 20 C2 20 4 8-4 8 M-48 12 L-48 20 M-22 12 L-22 20'));
+ line(-8,-2,104,-6,'#f2c14e',1);
+ for(let i=0;i<2;i++){const x=28+i*52,s=Math.sin(now/130+i*2.5)*6;
+  for(const[lx,k]of[[-11,-1],[-5,1],[8,1],[13,-1]])line(x+lx,5,x+lx+s*k,21,'#8a5a36',3);
+  oval(x,0,17,9,'#a9713f');oval(x-16,-4,4,3,'#f3e3c8');
+  line(x+11,-3,x+20,-15,'#a9713f',8);oval(x+24,-18,9,6,'#a9713f');oval(x+17,-23,2,5,'#a9713f');
+  g.strokeStyle='#e0bd8a';g.lineWidth=2;g.stroke(new Path2D(`M${x+21} -23 q-4 -10 3 -15 M${x+20} -31 l-6 -4 M${x+25} -23 q2 -9 10 -12 M${x+28} -31 l0 -7`));
+  oval(x+26,-20,1.4,1.4,'#222');oval(x+33,-17,2.5,2.5,i?'#ff4b3e':'#3a2415');line(x+10,-7,x+15,3,'#d9342b',3)}
+ g.restore()}
+function frame(now){
+ acc+=Math.min(.05,(now-last)/1000||0);last=now;while(acc>=STEP){step();acc-=STEP}
+ g.clearRect(0,0,W,H);
+ sleigh(now);
+ for(const f of flakes){f.y=(f.y+f.r*.35)%H;f.x=(f.x+Math.sin(now/1500+f.r*7)*.3+W)%W;dot(f.x,f.y,f.r,'#cfd6e6')}
+ const top=Math.min(H,...balls.filter(b=>b.on).map(b=>b.y-b.r*3));z+=(Math.min(1,(H-70)/(H-top))-z)*.04;
+ g.save();g.translate(W/2,H);g.scale(z,z);g.translate(-W/2,-H);
+ g.fillStyle='#eef1f6';g.beginPath();g.moveTo(-W/z,H);
+ for(let x=-W/z;x<=W+W/z;x+=8)g.lineTo(x,gy(x)-2);
+ g.lineTo(W+W/z,H);g.fill();
+ const order=[...balls].sort((a,b)=>depth(a)-depth(b));
+ for(const q of order.filter(b=>!b.on)){const set=[];for(let o=q;o;o=child(o))set.push(o);
+  for(const[pad,col]of[[1.5,'#b7c2da'],[0,'#eef1f6']]){
+   for(const o of set){const sq=o.sq*.25;g.fillStyle=col;g.beginPath();g.ellipse(o.x,o.y+o.r*sq,o.r*(1+sq)+pad,o.r*(1-sq)+pad,0,0,7);g.fill();
+    if(o.on)line(o.on.x,o.on.y,o.x,o.y,col,Math.min(o.r,o.on.r)*1.2+pad*2)}}}
+ for(const b of balls){if(!b.on||child(b))continue;const parts=[b];while(parts[0].on)parts.unshift(parts[0].on);dress(parts)}
+ for(const p of puffs){g.globalAlpha=Math.max(0,p.life);dot(p.x,p.y,2.5,'#fff')}g.globalAlpha=1;g.restore();
+ let tall=0;for(const b of balls)if(!drag||drag.b!==root(b))tall=Math.max(tall,gy(root(b).x)-(b.y-b.r));
+ best=Math.max(best,tall);document.getElementById('meter').textContent='Height '+(tall/100).toFixed(2)+' m, best '+(best/100).toFixed(2)+' m';
+ requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
