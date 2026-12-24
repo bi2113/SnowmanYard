@@ -3,18 +3,45 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Snowman yard</title>
+<title>SnowmanYard</title>
 <meta name="claude:search" content="A snow physics toy. Roll snowballs along the ground, lift or throw them, and drop one on another to build a wobbly snowman. Ball sizes decide which kind of snowman appears. Towers can be any height, but hard falls and off-balance stacks break apart, and the ground snow digs and piles up. Double-tap to start over.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:#181a20}
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:linear-gradient(#0c1330,#27386b 75%,#3d5288) fixed}
 html,body{height:100%;margin:0}
 canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 12px;color:#eef1f6;font:18px system-ui,sans-serif;pointer-events:none}
 #clear{pointer-events:auto;font:inherit;color:inherit;background:#343846;border:0;border-radius:10px;padding:8px 16px;cursor:pointer}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#181a20e6;color:#eef1f6;font:18px system-ui,sans-serif;text-align:center;padding:20px}
+#menu[hidden]{display:none}
+#menu h1{font:42px Georgia,serif;margin:0 0 8px}
+#menu p{max-width:300px;margin:8px 0 0;font-size:15px;line-height:1.6;color:#b9c2d8}
+#menu button,#open{font:inherit;color:#eef1f6;background:#343846;border:0;border-radius:10px;padding:10px 16px;cursor:pointer}
+#menu button{width:220px}
+#menu #play{background:#c93a34}
+#open{pointer-events:auto;padding:8px 16px}
+#help[hidden]{display:none}
+#menu{background:linear-gradient(#0c1330cc,#0c133066 70%,transparent);justify-content:flex-start;padding-top:8vh;overflow:auto;font-family:Georgia,serif}
+#menu h1{font-size:44px;color:#fff;text-shadow:0 0 18px #9fc0ff,0 4px 0 #6f8fd0;margin:0 0 14px}
+#menu svg{width:110px;flex:none}
+#menu button{background:#eef1f6;color:#22325c;border-radius:30px;box-shadow:0 5px 0 #a9bbdc,0 10px 20px #0006;font-weight:bold;padding:13px;margin-bottom:4px;transition:transform .15s}
+#menu #play{background:#c93a34;color:#fff;box-shadow:0 5px 0 #8c241f,0 10px 20px #0006}
+#menu button:hover{transform:translateY(-2px)}
+#menu button:active{transform:translateY(4px);box-shadow:none}
+#menu p{color:#eef1f6}
+#menu:not([hidden])~canvas{cursor:default}
+body:has(#menu:not([hidden])) #hud{visibility:hidden}
+#menu button,#menu #play,#open,#clear{color:#fff;background:linear-gradient(160deg,#ffffff4d,#ffffff12 45%,#ffffff26);-webkit-backdrop-filter:blur(10px) saturate(180%);backdrop-filter:blur(10px) saturate(180%);border:1px solid #ffffff55;border-radius:30px;box-shadow:inset 0 1px 1px #ffffffaa,inset 0 -8px 16px #ffffff14,0 8px 24px #0005;text-shadow:0 1px 3px #0008}
+#menu #play{background:linear-gradient(160deg,#ff8a80b3,#c93a3480 50%,#ff6f6099)}
+#menu button:active,#open:active,#clear:active{transform:scale(.95);box-shadow:inset 0 2px 10px #ffffff66}
+#hud,#menu,#menu h1,#menu p,#menu button,#open,#clear{font-family:ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif}
+#menu h1{font-weight:800;text-shadow:0 2px 10px #0006}
 </style>
 </head>
 <body>
-<div id="hud"><span id="meter"></span><button id="clear">Clear</button></div>
+<div id="hud"><span id="meter"></span><span><button id="open">Menu</button> <button id="clear">Clear</button></span></div>
+<div id="menu"><svg viewBox="0 0 100 130" aria-hidden="true"><g fill="#eef1f6"><circle cx="50" cy="100" r="28"/><circle cx="50" cy="62" r="20"/></g><path d="M31 76 L8 62 M69 76 L92 62" stroke="#a9774d" stroke-width="3" stroke-linecap="round"/><path d="M33 50 Q47 0 82 30 L67 50Z" fill="#d9342b"/><path d="M32 49H68" stroke="#fff" stroke-width="9" stroke-linecap="round"/><circle cx="83" cy="31" r="7" fill="#fff"/><g fill="#222"><circle cx="43" cy="60" r="2.6"/><circle cx="57" cy="60" r="2.6"/><circle cx="50" cy="92" r="2.6"/><circle cx="50" cy="104" r="2.6"/></g><path d="M50 65l16 4-16 3z" fill="#f07a1a"/><path d="M33 78Q50 86 67 78M60 81l4 20" stroke="#d9342b" stroke-width="7" fill="none" stroke-linecap="round"/></svg><h1>SnowmanYard</h1><button id="play">Play</button><button id="how">How to play</button><button id="fresh">New yard</button>
+<p id="help" hidden>Drag along the snow to roll a ball. Lift it and drop it on another to stack. Keep the tower balanced and set balls down gently.</p></div>
 <canvas id="c" aria-label="Drag along the snow to roll a ball, then drop it on another to build a snowman. Towers can be any height, but hard falls and off-balance stacks break apart, and the ground snow digs and piles up. Double-tap to start over."></canvas>
 <script>
 const c=document.getElementById('c'),g=c.getContext('2d'),STEP=1/120;
@@ -43,7 +70,7 @@ function step(){
   if(drag&&drag.b===b){
    if(drag.y<gy(drag.x)-90)drag.lift=true;
    const tx=clamp(drag.x+drag.dx,b.r,W-b.r),ty=drag.lift?Math.min(drag.y+drag.dy,gy(tx)-b.r):gy(tx)-b.r;
-   b.x+=(tx-b.x)*.18;b.y+=(ty-b.y)*.18;
+   b.x+=(tx-b.x)*.28;b.y+=(ty-b.y)*.28;
    if(!drag.lift&&!child(b)){b.r=Math.min(46,b.r+Math.abs(b.x-px)*.055);if(Math.abs(b.x-px)>1&&Math.random()<.15)puff(b.x,gy(b.x),1)}
    b.vx=clamp((b.x-px)/STEP,-1400,1400);b.vy=clamp((b.y-py)/STEP,-1400,1400);
    if(!drag.lift&&Math.abs(b.x-px)>.3)for(let i=Math.max(0,(b.x-b.r)/8|0);i<=(b.x+b.r)/8;i++)snow[i]=Math.max(6,snow[i]-.35);
@@ -53,8 +80,9 @@ function step(){
    b.x+=b.vx*STEP;b.y+=b.vy*STEP;
    if(Math.abs(b.x-m.x)>m.r+b.r){b.on=null}
   }else{
-   b.vy+=1400*STEP;b.x+=b.vx*STEP;b.y+=b.vy*STEP;
-   const G=gy(b.x);if(b.y>G-b.r){if(b.vy>850){smash(b);continue}if(b.vy>120){b.sq=Math.min(.3,b.vy/2000);puff(b.x,G,6)}b.y=G-b.r;b.vy=b.vy>160?-b.vy*.25:0;b.vx*=.985}
+   b.vy+=1400*STEP;b.vx*=.999;b.x+=b.vx*STEP;b.y+=b.vy*STEP;
+   const G=gy(b.x);if(b.y>G-b.r){if(b.vy>850){smash(b);continue}if(b.vy>120){b.sq=Math.min(.3,b.vy/2000);puff(b.x,G,6)}b.y=G-b.r;b.vy=b.vy>160?-b.vy*.4:0;b.vx*=.995;
+    if(Math.abs(b.vx)>15){b.vx+=(gy(b.x+4)-gy(b.x-4))*75*STEP;if(!child(b)){b.r=Math.min(46,b.r+Math.abs(b.vx)*STEP*.02);const i=clamp(b.x/8|0,0,598);snow[i]=Math.max(6,snow[i]-.2)}}}
    if(b.x<b.r||b.x>W-b.r){if(Math.abs(b.vx)>1100){smash(b);continue}b.x=clamp(b.x,b.r,W-b.r);b.vx*=-.5}
   }
   b.a+=(b.x-px)/b.r;b.sq*=.95;
@@ -64,7 +92,10 @@ function step(){
   const dx=a.x-b.x,dy=a.y-b.y,d=Math.hypot(dx,dy)||1,o=a.r+b.r-d;
   if(o<=0)continue;
   if(a.vy>20&&dy<-b.r*.4&&Math.abs(dx)<b.r*.9&&!child(b)&&!child(a)){if(a.vy>850){smash(b);smash(a);return}a.on=b;a.off=dx;a.sq=.25;b.sq=.15;puff(a.x,a.y+a.r,14)}
-  else{a.x+=dx/d*o*.3;a.y+=Math.min(0,dy/d*o*.3);a.vx+=dx/d*o*3}
+  else{const nx=dx/d,ny=dy/d,rel=(a.vx-b.vx)*nx+(a.vy-b.vy)*ny,ma=a.r*a.r,mb=b.r*b.r;
+   a.x+=nx*o*.3;a.y+=Math.min(0,ny*o*.3);
+   if(rel<0){const j=-1.4*rel/(1/ma+1/mb);a.vx+=j/ma*nx;a.vy+=j/ma*ny;
+    if(b.on&&rel<-350)b.on=null;b.vx-=j/mb*nx;b.vy-=j/mb*ny}}
  }
  for(let i=0;i<snow.length;i++){if(snow[i]<70)snow[i]+=STEP*.8;if(i)snow[i]+=(snow[i-1]-snow[i])*.0006}
  for(const m of balls){let k=child(m);if(!k||(drag&&drag.b===root(m)))continue;
@@ -115,8 +146,13 @@ function sleigh(now){const t=now/1000+17,p=(t%20)/9;if(p>1)return;
   g.strokeStyle='#e0bd8a';g.lineWidth=2;g.stroke(new Path2D(`M${x+21} -23 q-4 -10 3 -15 M${x+20} -31 l-6 -4 M${x+25} -23 q2 -9 10 -12 M${x+28} -31 l0 -7`));
   oval(x+26,-20,1.4,1.4,'#222');oval(x+33,-17,2.5,2.5,i?'#ff4b3e':'#3a2415');line(x+10,-7,x+15,3,'#d9342b',3)}
  g.restore()}
+const $=id=>document.getElementById(id);
+$('play').onclick=()=>{$('menu').hidden=true};
+$('open').onclick=()=>{drag=null;$('menu').hidden=false;$('play').textContent='Resume'};
+$('how').onclick=()=>{$('help').hidden=!$('help').hidden};
+$('fresh').onclick=()=>{c.ondblclick();$('menu').hidden=true};
 function frame(now){
- acc+=Math.min(.05,(now-last)/1000||0);last=now;while(acc>=STEP){step();acc-=STEP}
+ acc+=Math.min(.05,(now-last)/1000||0);last=now;while(acc>=STEP){if($('menu').hidden)step();acc-=STEP}
  g.clearRect(0,0,W,H);
  sleigh(now);
  for(const f of flakes){f.y=(f.y+f.r*.35)%H;f.x=(f.x+Math.sin(now/1500+f.r*7)*.3+W)%W;dot(f.x,f.y,f.r,'#cfd6e6')}
