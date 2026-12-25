@@ -36,6 +36,7 @@ body:has(#menu:not([hidden])) #hud{visibility:hidden}
 #menu button:active,#open:active,#clear:active{transform:scale(.95);box-shadow:inset 0 2px 10px #ffffff66}
 #hud,#menu,#menu h1,#menu p,#menu button,#open,#clear{font-family:ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif}
 #menu h1{font-weight:800;text-shadow:0 2px 10px #0006}
+html,body,canvas{touch-action:none;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
@@ -51,7 +52,7 @@ addEventListener('resize',size);size();
 const flakes=Array.from({length:150},()=>({x:Math.random()*W,y:Math.random()*H,r:.6+Math.random()*1.6}));
 const child=b=>balls.find(o=>o.on===b),depth=b=>b.on?1+depth(b.on):0,root=b=>b.on?root(b.on):b;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const gy=x=>{const i=clamp(x/8,0,598),k=i|0;return H-(snow[k]+(snow[k+1]-snow[k])*(i-k))};
+const gy=x=>{const i=clamp(x/8,0,598),k=i|0;return H-60-(snow[k]+(snow[k+1]-snow[k])*(i-k))};
 function smash(b){const set=new Set([root(b)]);for(let k=child(root(b));k;k=child(k))set.add(k);
  set.forEach(o=>{puff(o.x,o.y,30);if(drag&&drag.b===o)drag=null});balls=balls.filter(o=>!set.has(o))}
 function puff(x,y,n){for(let i=0;i<n;i++)puffs.push({x,y,vx:(Math.random()-.5)*160,vy:-Math.random()*140,life:1})}
@@ -60,7 +61,7 @@ c.ondblclick=()=>{balls.forEach(b=>puff(b.x,b.y,12));balls=[];drag=null};
 const world=e=>[(e.offsetX-W/2)/z+W/2,(e.offsetY-H)/z+H];
 c.onpointerdown=e=>{const[x,y]=world(e);c.setPointerCapture(e.pointerId);
  let b=[...balls].reverse().find(o=>Math.hypot(o.x-x,o.y-y)<o.r+6);
- if(!b){if(y<gy(x)-40)return;b={x,y:gy(x)-7,r:7,vx:0,vy:0,a:0,sq:0,on:null};balls.push(b)}
+ if(!b){if(y<gy(x)-110)return;b={x,y:gy(x)-7,r:7,vx:0,vy:0,a:0,sq:0,on:null};balls.push(b)}
  b.on=null;drag={b,x,y,dx:b.x-x,dy:b.y-y,lift:b.y<gy(b.x)-b.r-6}};
 c.onpointermove=e=>{if(!drag)return;[drag.x,drag.y]=world(e)};
 c.onpointerup=c.onpointercancel=()=>drag=null;
@@ -151,6 +152,7 @@ $('play').onclick=()=>{$('menu').hidden=true};
 $('open').onclick=()=>{drag=null;$('menu').hidden=false;$('play').textContent='Resume'};
 $('how').onclick=()=>{$('help').hidden=!$('help').hidden};
 $('fresh').onclick=()=>{c.ondblclick();$('menu').hidden=true};
+for(const ev of['touchstart','touchmove'])c.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 function frame(now){
  acc+=Math.min(.05,(now-last)/1000||0);last=now;while(acc>=STEP){if($('menu').hidden)step();acc-=STEP}
  g.clearRect(0,0,W,H);

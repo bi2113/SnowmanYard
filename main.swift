@@ -3,7 +3,7 @@ import WebKit
 
 class Screen: UIViewController {
     override func loadView() {
-        let web = WKWebView()
+        let web = WKWebView(frame: UIScreen.main.bounds)
         web.isOpaque = false
         web.backgroundColor = UIColor(red: 0.094, green: 0.102, blue: 0.125, alpha: 1)
         web.scrollView.isScrollEnabled = false
@@ -13,6 +13,7 @@ class Screen: UIViewController {
         }
         view = web
     }
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
 }
 
