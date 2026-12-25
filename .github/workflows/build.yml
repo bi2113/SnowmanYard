@@ -10,7 +10,7 @@ jobs:
           APP=Payload/SnowmanYard.app
           mkdir -p $APP
           xcrun -sdk iphoneos swiftc -target arm64-apple-ios15.0 -parse-as-library main.swift -o $APP/SnowmanYard
-          cp Info.plist index.html $APP/
+          cp Info.plist index.html *.png $APP/
           zip -r SnowmanYard.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
